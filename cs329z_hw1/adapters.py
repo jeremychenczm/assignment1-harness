@@ -25,7 +25,12 @@ structured-output feature; in Part 2 you build tool calls as text on top
 of this call.
 """
 
+
+
 from __future__ import annotations
+
+import re
+import json
 
 from typing import Any, Callable, Optional
 
@@ -44,7 +49,6 @@ from cs329z_hw1.types import (
 # Part 1: LLM pipelines
 # ======================================================================
 
-
 def run_priority(email: Email, lm: LMCallable) -> dict:
     """Problem (priority).
 
@@ -61,8 +65,12 @@ def run_priority(email: Email, lm: LMCallable) -> dict:
     * The function does not raise and does not modify ``email``.
     * Live: at least 85% agreement with tests/fixtures/priority_gold.json.
     """
-    raise NotImplementedError
 
+    from cs329z_hw1.priority.pipeline import (
+        classify_email_priority,
+    )
+
+    return classify_email_priority(email, lm)
 
 def run_daily_digest(emails: list[Email], lm: LMCallable) -> str:
     """Problem (daily_digest).
@@ -79,7 +87,11 @@ def run_daily_digest(emails: list[Email], lm: LMCallable) -> str:
       site that email is about; it contains no term listed for the gold
       ignore emails.
     """
-    raise NotImplementedError
+    from cs329z_hw1.digest.pipeline import (
+        generate_daily_digest,
+    )
+
+    return generate_daily_digest(emails, lm)
 
 
 def run_bm25_build(docs: list[str]) -> Any:
