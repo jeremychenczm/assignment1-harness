@@ -1,6 +1,5 @@
 """Dynamic BM25 index with dictionary-encoded forward lists."""
 
-from array import array
 from collections import defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -18,7 +17,7 @@ def _count_terms(tokens) -> dict[str, int]:
 @dataclass
 class BM25Index:
     postings: dict[str, dict[int, int]]    # inverted index {token: {doc_id: freq}}
-    doc_terms: dict[int, array]            # forward index {doc_id: array of term IDs}
+    doc_terms: dict[int, list[int]]           # forward index {doc_id: array of term IDs}
     doc_lengths: list[int | None]
     total_tokens: int
 
@@ -37,9 +36,9 @@ class BM25Index:
         n = self.num_docs
         return self.total_tokens / n if n else 0.0
 
-    def _encode_terms(self, tf: dict[str, int]) -> array:
+    def _encode_terms(self, tf: dict[str, int]) -> list[int]:
         """Encode the distinct terms of one document in first-occurrence order."""
-        term_ids = array("I")
+        term_ids = []
         for term in tf:
             term_id = self.term_to_id.get(term)
             if term_id is None:
