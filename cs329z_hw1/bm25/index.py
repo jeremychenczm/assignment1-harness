@@ -1,13 +1,9 @@
+
+
 from dataclasses import dataclass
 from cs329z_hw1.tokenizer import tokenize
 from collections import defaultdict
 
-
-@dataclass
-class BM25Index:
-    postings: dict[str, dict[int, int]]    # {token: {doc_id: freq}}
-    doc_lengths: list[int]
-    avgdl: float    # average doc length
 
 def _count_terms(tokens) -> dict[str, int]:
     tf = defaultdict(int)
@@ -15,21 +11,105 @@ def _count_terms(tokens) -> dict[str, int]:
         tf[token] += 1
     return tf
 
-def build_index(docs) -> BM25Index:
-    postings = defaultdict(dict)
-    doc_lengths = []
-    for doc_id, doc in enumerate(docs):
+@dataclass
+class BM25Index:
+    postings: dict[str, dict[int, int]]    # inverted index {token: {doc_id: freq}}
+    doc_terms: dict[int, tuple[str, ...]]  # forward index {doc_id: (token, ...)}
+    doc_lengths: list[int | None]
+    total_tokens: int
+
+    @property
+    def num_docs(self) -> int:
+        """Return the number of active documents."""
+        return len(self.doc_terms)
+    
+    @property
+    def avgdl(self):
+        n = self.num_docs
+        return self.total_tokens / n if n else 0.0
+    
+    def add_document(self, doc) -> int:
+        """Index a new document and return its document ID"""
         tokens = tokenize(doc)
-        doc_lengths.append(len(tokens))
         tf = _count_terms(tokens)
 
+        doc_id = len(self.doc_lengths)
+        self.doc_lengths.append(len(tokens))
+        self.total_tokens += len(tokens)
+        self.doc_terms[doc_id] = tuple(tf)
+
+        # Update postings for terms in the new document
         for term, freq in tf.items():
-            postings[term][doc_id] = freq
+            self.postings[term][doc_id] = freq
 
-    avgdl = sum(doc_lengths) / len(doc_lengths) if doc_lengths else 0.0
+        return doc_id
+    
+    def _remove_posting(self, term: str, doc_id: int) -> None:
+        """Remove one posting and discard empty posting lists."""
+        posting = self.postings[term]
+        del posting[doc_id]
+        if not posting:
+            del self.postings[term]
+    
+    def delete_document(self, doc_id) -> bool:
+        """
+        Remove a document while preserving existing document IDs.
+            1. delete posting(doc_id, freq) in related token
+            2. keep doc_lengths list [6, None, 5, 7]
+            3. del related doc_id in doc_terms(forward index) 
+        """
+        if doc_id not in self.doc_terms:
+            return False
+        
+        doc_length = self.doc_lengths[doc_id]
+        assert doc_length is not None
 
-    return BM25Index(
-        postings=postings,
-        doc_lengths=doc_lengths,
-        avgdl=avgdl,
+        for term in self.doc_terms[doc_id]:
+            self._remove_posting(term, doc_id)
+
+        self.total_tokens -= doc_length
+        self.doc_lengths[doc_id] = None
+        del self.doc_terms[doc_id]
+
+        return True
+    
+    def update_document(self, doc_id, new_doc) -> bool:
+        """Replace an active document while preserving its ID."""
+        if doc_id not in self.doc_terms:
+            return False
+
+        old_length = self.doc_lengths[doc_id]
+        assert old_length is not None
+
+        tokens = tokenize(new_doc)
+        new_tf = _count_terms(tokens)
+
+        # Remove terms that disappeared from this document.
+        for term in self.doc_terms[doc_id]:
+            if term not in new_tf:
+                self._remove_posting(term, doc_id)
+
+        # Write only new or changed term frequencies.
+        for term, frequency in new_tf.items():
+            posting = self.postings[term]
+            if posting.get(doc_id) != frequency:
+                posting[doc_id] = frequency
+
+        new_length = len(tokens)
+        self.total_tokens += new_length - old_length
+        self.doc_lengths[doc_id] = new_length
+        self.doc_terms[doc_id] = tuple(new_tf)
+
+        return True
+
+def build_index(docs) -> BM25Index:
+    index = BM25Index(
+        postings=defaultdict(dict),
+        doc_terms = {}, 
+        doc_lengths=[],
+        total_tokens=0,
     )
+
+    for doc in docs:
+        index.add_document(doc)
+    return index

@@ -13,7 +13,7 @@ def search(index, query, k) -> list[tuple[int, float]]:
     # Tokenize the query and remove duplicates while preserving the original order.
     terms = dict.fromkeys(tokenize(query))
 
-    N = len(index.doc_lengths)  # Number of docs
+    N = index.num_docs
     avgdl = index.avgdl
     scores = defaultdict(float)
 
@@ -28,6 +28,7 @@ def search(index, query, k) -> list[tuple[int, float]]:
 
         for doc_id, tf in posting.items():
             doc_len = index.doc_lengths[doc_id]
+            assert doc_len is not None
             # Compute the BM25 contribution
             numerator = tf * (K1 + 1)
             denominator = tf + K1 *(1 - B + B * doc_len / avgdl)
