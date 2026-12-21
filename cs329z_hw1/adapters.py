@@ -157,8 +157,11 @@ def run_email_qa(
       contain an accepted answer, and the ``support`` of every correct
       answer includes at least one gold email.
     """
-    raise NotImplementedError
+    from cs329z_hw1.email_qa.pipeline import EmailQAPipeline
 
+    pipeline = EmailQAPipeline(search=search, lm=lm)
+
+    return dict(pipeline.run(question))
 
 # ======================================================================
 # Part 2: the Cardinal Agent
